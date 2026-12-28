@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>GroupDNA</title>
+<style>
+:root{color-scheme:light dark;--bg:#e8f1ec;--ink:#10332b;--paper:#fff;--accent:#0b6b50}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1f1b;--ink:#dcefe6;--paper:#172e28;--accent:#5fd3a8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:2rem 1rem}
+h1{font-size:2.4rem;margin:0}
+input{display:block;margin:.5rem 0 1.5rem;max-width:100%;color:var(--ink)}
+pre{background:var(--paper);border-left:4px solid var(--accent);padding:1rem;overflow-x:auto;font:13px/1.35 Menlo,Consolas,"DejaVu Sans Mono",monospace}
+</style></head><body><main>
+<h1>GroupDNA</h1><p>Your WhatsApp group chat, decoded.</p>
+<label for="file">Analyse your own export (.txt). It stays in your browser.</label>
+<input type="file" id="file" accept=".txt" disabled>
+<pre id="out" aria-live="polite">Loading Python, this can take a few seconds…</pre>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const out=document.getElementById("out"),input=document.getElementById("file");
+(async()=>{
+  try{
+    const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(u+" not found");return r.text()};
+    const [nb,sample]=await Promise.all([get("GroupDNA_MURALIDHARAN.ipynb"),get("hostel_bois.txt")]);
+const code=JSON.parse(nb).cells
+  .filter(c=>c.cell_type==="code")
+  .map(c=>[].concat(c.source).join("")
+    .split("\n").filter(l=>!/^\s*[!%]/.test(l)).join("\n"))  // skip Colab ! and % commands
+  .join("\n");
+    const py=await loadPyodide();
+    await py.loadPackage("numpy");
+    let lines=[];
+    py.setStdout({batched:s=>lines.push(s)});
+    const run=text=>{
+      lines=[];
+      try{py.FS.writeFile("hostel_bois.txt",text);py.runPython(code);out.textContent=lines.join("\n")}
+      catch(e){out.textContent="Could not read this chat. Use a WhatsApp export with DD/MM/YY, 24-hour times."}
+    };
+    run(sample);
+    input.disabled=false;
+    input.onchange=async()=>{if(input.files[0])run(await input.files[0].text())};
+  }catch(e){out.textContent="Could not load the analyser: "+e.message+". Reload the page."}
+})();
+</script></body></html>
